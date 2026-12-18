@@ -15,9 +15,9 @@
 #include <QtGui/qevent.h>
 #include <QtCore/QTimer>
 #include <QtCore/QDebug>
-#include <QtPlatformHeaders/QXcbWindowFunctions>
+#include <QtGui/qguiapplication.h>
+#include <QtGui/qguiapplication_platform.h>
 #include <qpa/qplatformnativeinterface.h>
-#include <QtX11Extras/QX11Info>
 #include <QWidget>
 
 #include "VKWindow.h"
@@ -61,7 +61,17 @@ void VKWindow::createSurface() {
     //auto* handle = platformInterface->nativeResourceForWindow("handle", this);
     Q_ASSERT(winId());
     qDebug() << "VKWindow::createSurface winId:" << winId();
-    _swapchain.initSurface(QX11Info::connection(), winId());
+#if defined(VK_USE_PLATFORM_XCB_KHR)
+    auto* x11 = QGuiApplication::instance()->nativeInterface<QNativeInterface::QX11Application>();
+    Q_ASSERT_PTR(x11);
+    _swapchain.initSurface(x11->connection(), winId());
+#elif defined(VK_USE_PLATFORM_WAYLAND_KHR)
+    auto* wl = QGuiApplication::instance()->nativeInterface<QNativeInterface::QWaylandApplication>();
+    Q_ASSERT_PTR(wl);
+    _swapchain.initSurface(wl->display(), winId());
+#else
+#error "non-xcb/non-wayland vulkan unimplemented"
+#endif
     //_swapchain.initSurface(QX11Info::connection(), QX11Info::appRootWindow());
     //VkSurfaceKHR surface;
     //VK_CHECK_RESULT(vkCreateXcbSurfaceKHR(_context.instance, &surfaceCreateInfo, nullptr, &surface));
